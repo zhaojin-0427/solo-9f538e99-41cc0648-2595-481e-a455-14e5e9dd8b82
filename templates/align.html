@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}残拓对位 · {{ block.name }} · 套色版画印序管理{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>残拓对位 · {{ block.name }}（{{ block.color }}）</h2>
+  <p class="hint">
+    同一印版的两张残拓，行号已对齐。第一张按版面坐标点记；第二张只填宽度与
+    左缘可能的列范围，在 32×32 格内整格横移。两张纸都可点记着墨或留白，
+    只比较两边都查过的格，有冲突就排除该摆法。
+  </p>
+
+  {% if session %}
+  <div class="align-status">
+    <p id="remaining-text">{{ st.remaining_text }}</p>
+    {% if st.rec_text %}<p id="rec-text" class="rec-line">{{ st.rec_text }}</p>
+    {% else %}<p id="rec-text" class="rec-line"></p>{% endif %}
+  </div>
+
+  <div class="palette" id="align-palette">
+    <button type="button" class="pal-btn amode active" data-state="ink">点记着墨</button>
+    <button type="button" class="pal-btn amode" data-state="blank">点记留白</button>
+    <button type="button" class="pal-btn amode eraser" data-state="erase">擦除</button>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h3>第一张 · 按版面坐标点记</h3>
+      <p class="hint">灰底为印版当前着墨格（共 {{ plate_count }} 格，仅作对照）。</p>
+      <div class="grid" id="grid1" data-sheet="1">
+        {% for c in cells1 %}
+        <div class="{{ c.cls }}" data-x="{{ c.x }}" data-y="{{ c.y }}" title="{{ c.title }}"></div>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <h3>第二张 · 纸面坐标（宽 {{ session.width }} 格）</h3>
+      <p class="hint">
+        左缘候选 {{ session.left_min }}–{{ session.left_max }} 列；
+        红框闪动的格子是建议补查的位置。
+      </p>
+      <div class="grid" id="grid2" data-sheet="2"
+           style="grid-template-columns: repeat({{ session.width }}, 15px)">
+        {% for c in cells2 %}
+        <div class="{{ c.cls }}" data-x="{{ c.x }}" data-y="{{ c.y }}" title="{{ c.title }}"></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('align_confirm', sid=session.id) }}"
+        class="inline-form"
+        onsubmit="return confirm('按唯一摆法把两张纸的已查格一并写回印版？')">
+    <button type="submit" id="confirm-btn" {{ '' if st.confirmable else 'disabled' }}>
+      确认对位并写回印版
+    </button>
+    <span class="hint" id="confirm-hint">{{ st.confirm_hint }}</span>
+  </form>
+  <form method="post" action="{{ url_for('align_discard', sid=session.id) }}"
+        onsubmit="return confirm('放弃本次对位？全部点记将被清除，印版不变。')">
+    <button type="submit" class="linklike">放弃本次对位</button>
+  </form>
+
+  {% else %}
+  <h3>开始新对位</h3>
+  <form method="post" class="inline-form">
+    <label>第二张宽度
+      <input type="number" name="width" min="1" max="32" value="8" required> 格</label>
+    <label>左缘可能在
+      <input type="number" name="left_min" min="0" max="31" value="0" required> 至
+      <input type="number" name="left_max" min="0" max="31" value="24" required> 列</label>
+    <button type="submit">开始对位</button>
+  </form>
+  <p class="hint">开始对位时会为印版当前着墨格留快照；写回前若发现原版已被改动，将整批退回。</p>
+  {% endif %}
+
+  {% if done %}
+  <h3>已完成的对位</h3>
+  <ul class="done-list">
+    {% for d in done %}
+    <li>左缘 = {{ d.confirmed_left }}（第二张宽 {{ d.width }} 格），写回于 {{ d.updated_at }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if session %}
+<script>
+const SID = {{ session.id|tojson }};
+let mode = 'ink';
+document.getElementById('align-palette').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.amode');
+  if (!btn) return;
+  document.querySelectorAll('.amode').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  mode = btn.dataset.state;
+});
+async function onCell(ev) {
+  const c = ev.target.closest('.cell');
+  if (!c) return;
+  const grid = ev.currentTarget;
+  const res = await fetch(`/align/${SID}/mark`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({sheet: +grid.dataset.sheet, x: +c.dataset.x,
+                          y: +c.dataset.y, state: mode})
+  });
+  const st = await res.json();
+  if (!st.ok) { alert(st.msg); return; }
+  c.classList.remove('m-ink', 'm-blank');
+  if (st.mark === 'ink') c.classList.add('m-ink');
+  else if (st.mark === 'blank') c.classList.add('m-blank');
+  document.getElementById('remaining-text').textContent = st.remaining_text;
+  document.getElementById('rec-text').textContent = st.rec_text;
+  document.getElementById('confirm-hint').textContent = st.confirm_hint;
+  document.getElementById('confirm-btn').disabled = !st.confirmable;
+  document.querySelectorAll('#grid2 .cell.rec')
+    .forEach(el => el.classList.remove('rec'));
+  if (st.rec) {
+    const t = document.querySelector(
+      `#grid2 .cell[data-x="${st.rec.u}"][data-y="${st.rec.y}"]`);
+    if (t) t.classList.add('rec');
+  }
+}
+document.getElementById('grid1').addEventListener('click', onCell);
+document.getElementById('grid2').addEventListener('click', onCell);
+</script>
+{% endif %}
+{% endblock %}

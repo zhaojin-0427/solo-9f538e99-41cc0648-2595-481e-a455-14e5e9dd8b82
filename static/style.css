@@ -71,6 +71,8 @@ button.linklike {
   padding: 0; cursor: pointer; font: inherit;
 }
 .ops form { display: inline; margin-left: 8px; }
+.ops a { margin-right: 8px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
 .grid {
   display: grid;
   grid-template-columns: repeat(32, 15px);
@@ -116,3 +118,24 @@ button.linklike {
   background: #fffdf6;
 }
 .label-list li { margin: 8px 0; font-size: 16px; }
+
+/* 残拓对位 */
+.align-status {
+  border: 1px solid #c9bfa8;
+  background: #fbf9f3;
+  border-radius: 6px;
+  padding: 8px 14px;
+  margin: 10px 0;
+}
+.align-status p { margin: 4px 0; }
+.rec-line { color: #7a3b2e; }
+.cell.plate { background: #e8e0cf; }
+.cell.m-ink { background: #2b2b2b; }
+.cell.m-blank { background: #fff; box-shadow: inset 0 0 0 2px #2b2b2b; }
+.cell.rec {
+  outline: 2px solid #b23b2e;
+  outline-offset: -2px;
+  animation: recpulse 1.2s ease-in-out infinite;
+}
+@keyframes recpulse { 50% { outline-color: #ecc7c0; } }
+.done-list { color: #555; font-size: 14px; }

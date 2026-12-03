@@ -1,4 +1,4 @@
-"""SQLite 持久化：印版、着墨格、观测、展签结论。"""
+"""SQLite 持久化：印版、着墨格、观测、展签结论、残拓对位。"""
 
 import os
 import sqlite3
@@ -35,6 +35,31 @@ CREATE TABLE IF NOT EXISTS label_entries (
   reason  TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+-- 残拓对位作业：两张残拓与印版格图横向对位（行号已对齐，仅整格横移）
+-- baseline 为开始对位时印版着墨格快照，写回前据以检查原版是否被改动
+CREATE TABLE IF NOT EXISTS align_sessions (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  block_id INTEGER NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+  width    INTEGER NOT NULL CHECK (width BETWEEN 1 AND 32),
+  left_min INTEGER NOT NULL,
+  left_max INTEGER NOT NULL,
+  baseline TEXT NOT NULL,
+  status   TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+  confirmed_left INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+-- 对位点记：sheet=1 第一张（版面坐标），sheet=2 第二张（纸面坐标，x 为距纸左缘列数）
+-- inked: 1=着墨 0=留白。点记随点随存，写回被退回时点记仍保留。
+CREATE TABLE IF NOT EXISTS align_marks (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES align_sessions(id) ON DELETE CASCADE,
+  sheet      INTEGER NOT NULL CHECK (sheet IN (1, 2)),
+  x          INTEGER NOT NULL CHECK (x BETWEEN 0 AND 31),
+  y          INTEGER NOT NULL CHECK (y BETWEEN 0 AND 31),
+  inked      INTEGER NOT NULL CHECK (inked IN (0, 1)),
+  UNIQUE (session_id, sheet, x, y)
 );
 """
 

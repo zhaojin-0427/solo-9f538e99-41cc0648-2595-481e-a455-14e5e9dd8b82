@@ -15,6 +15,7 @@
         <td>{{ b.cells|length }}</td>
         <td class="ops">
           <a href="{{ url_for('blocks_page', selected=b.id) }}">编辑</a>
+          <a href="{{ url_for('align_page', bid=b.id) }}">{{ '对位中…' if b.id in open_aligns else '对位' }}</a>
           <form method="post" action="{{ url_for('delete_block', bid=b.id) }}"
                 onsubmit="return confirm('删除印版「{{ b.name }}」？相关展签结论将被撤下。')">
             <button type="submit" class="linklike">删除</button>
